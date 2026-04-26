@@ -1,0 +1,80 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using IWshRuntimeLibrary;
+using File = System.IO.File;
+
+namespace Only_Skids
+{
+    public static class Api
+    {
+        [DllImport("Module.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
+        public static extern void Only_Skids(string input);
+
+        [DllImport("Module.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern bool IsAttached();
+
+        public static bool IsInjected()
+        {
+            return IsAttached();
+        }
+
+        public static void Execute(string script)
+        {
+            if (!string.IsNullOrWhiteSpace(script))
+            {
+                Only_Skids(script);
+            }
+        }
+
+        public static void Inject()
+        {
+            Only_Skids("");
+        }
+
+        public static bool IsRobloxOpen()
+        {
+            return Process.GetProcessesByName("RobloxPlayerBeta").Any();
+        }
+
+        public static void KillRoblox()
+        {
+            foreach (Process p in Process.GetProcessesByName("RobloxPlayerBeta"))
+            {
+                try { p.Kill(); } catch { }
+            }
+        }
+
+        public static void Folders()
+        {
+            string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Only-Skids");
+            string[] folders = { "autoexec", "scripts", "workspace" };
+
+            foreach (string folder in folders)
+            {
+                string full = Path.Combine(root, folder);
+                if (!Directory.Exists(full))
+                    Directory.CreateDirectory(full);
+            }
+
+            string exeDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+            Type shellType = Type.GetTypeFromCLSID(new Guid("72C24DD5-D70A-438B-8A42-98424B88AFB8"));
+            WshShell shell = (WshShell)Activator.CreateInstance(shellType);
+
+            foreach (string folder in folders)
+            {
+                string lnk = Path.Combine(exeDir, folder + ".lnk");
+                if (!File.Exists(lnk))
+                {
+                    IWshShortcut shortcut = (IWshShortcut)shell.CreateShortcut(lnk);
+                    shortcut.TargetPath = Path.Combine(root, folder);
+                    shortcut.WorkingDirectory = shortcut.TargetPath;
+                    shortcut.Save();
+                }
+            }
+        }
+    }
+}
